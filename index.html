@@ -33,7 +33,7 @@ h1{font-size:20px;margin:0 0 4px;font-weight:800}
 .chip{border:2px solid var(--line);background:#fff;border-radius:16px;padding:12px 4px;font-family:inherit;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer}
 .chip.on{border-color:var(--main);background:#FFF0E8;color:#D2562A}
 .chip .ic{display:block;font-size:26px;margin-bottom:3px}
-input.txt{width:100%;border:2px solid var(--line);border-radius:14px;padding:12px;font-family:inherit;font-size:16px}
+input.txt,textarea.txt{width:100%;border:2px solid var(--line);border-radius:14px;padding:12px;font-family:inherit;font-size:16px}
 .hidden{display:none!important}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .day{font-weight:800;font-size:15px}.day b{font-size:26px;color:var(--main)}
@@ -276,10 +276,11 @@ input.txt{width:100%;border:2px solid var(--line);border-radius:14px;padding:12p
   <div class="card"><p class="sec" id="cZTtl"></p><div class="zukan" id="cZukan"></div></div>
   <div class="card"><p class="sec">10日間の記録</p><div id="cList"></div></div>
   <div class="card">
-    <p class="sec">保護者の方へ：アンケート（1問）</p>
-    <p class="small">この10日間で、お子さんやご自身の「よさ」に気づくことはありましたか？</p>
-    <div class="grid" id="surveyGrid" style="margin-top:10px"></div>
-    <p class="small hidden" id="thanks" style="text-align:center;color:var(--mint);font-weight:700;margin-top:10px">ありがとうございました！</p>
+    <p class="sec">保護者の方へ：アンケート（4問）</p>
+    <div id="surveyQs"></div>
+    <p class="small" style="margin:14px 0 6px;font-weight:700">4. ひとこと感想（任意）</p>
+    <textarea class="txt" id="comment" rows="3" maxlength="200" placeholder="例：毎日のガチャを子どもが楽しみにしていました" style="resize:none"></textarea>
+    <p class="small" style="margin:4px 0 0">※ お子さんやご家族のお名前は書かないでください。</p>
     <div id="sendWrap" style="margin-top:14px">
       <button class="btn mint" id="sendBtn" disabled>アンケートを送る</button>
       <p class="small" id="sendMsg" style="text-align:center;margin:8px 0 0">アンケートに答えると送れるようになります。</p>
@@ -348,7 +349,13 @@ function syncDay(){
   S.day=Math.max(1,Math.min(10,S.done||S.log.length>=10?S.log.length:S.log.length+1));
   save();
 }
-function fresh(){const b={};CATS.forEach(c=>b[c[0]]=Math.floor(15+Math.random()*40));return{grade:null,nick:"",day:1,done:false,log:[],cur:null,school:b,survey:null,round:1,history:[]}}
+function fresh(){const b={};CATS.forEach(c=>b[c[0]]=Math.floor(15+Math.random()*40));return{grade:null,nick:"",day:1,done:false,log:[],cur:null,school:b,survey:null,q2:null,q3:null,comment:"",round:1,history:[]}}
+// 達成画面のアンケート（1〜3は選ぶだけ。S.survey / S.q2 / S.q3 に入る）
+const SURVEY=[
+ ["survey","1. この10日間で、お子さんの「よさ」に気づくことはありましたか？",[["😄","あった"],["🙂","少しあった"],["🤔","あまりなかった"]]],
+ ["q2","2. お子さんとの会話は増えましたか？",[["😄","増えた"],["🙂","少し増えた"],["😐","変わらない"]]],
+ ["q3","3. また同じような企画があったら、参加したいですか？",[["🙌","参加したい"],["🤔","内容による"],["🙅","参加しない"]]]];
+const surveyDone=()=>SURVEY.every(q=>S[q[0]]);
 try{S=JSON.parse(localStorage.getItem("c10p2"))}catch(e){}
 if(!S)S=fresh();
 if(!S.round)S.round=1;if(!S.history)S.history=[];
@@ -500,9 +507,10 @@ function finish(){
 function uid(){if(!S.uid){S.uid=Math.random().toString(36).slice(2,10);save()}return S.uid}
 function updateSend(){
   $("sendWrap").classList.toggle("hidden",!SHEET_URL);
-  $("sendBtn").disabled=!S.survey;
+  $("sendBtn").disabled=!surveyDone();
   if(S.sent)$("sendMsg").innerHTML="✅ 送信しました。ご協力ありがとうございました。<br>（もう一度送ると、前の内容が上書きされます）";
-  else if(S.survey)$("sendMsg").innerHTML="回答を選んだら、ボタンを押してください。";
+  else if(surveyDone())$("sendMsg").innerHTML="回答がそろいました。ボタンを押して送ってください。";
+  else $("sendMsg").innerHTML="1〜3に答えると送れるようになります。";
 }
 // 記録の内容をスプレッドシートへ送る（同じ端末からの送信は1行に上書きされる）
 function payload(){
@@ -510,7 +518,7 @@ function payload(){
   const asked=S.log.filter(l=>TYPES[l.type].ask||TYPES[l.type].cat);
   const dates=S.log.map(l=>l.date).filter(Boolean);
   const data={uid:uid(),round:S.round,grade:S.grade,count:S.log.length,start:dates[0]||"",end:dates[dates.length-1]||"",cats,
-    none:asked.filter(l=>!l.cat).length,survey:S.survey,
+    none:asked.filter(l=>!l.cat).length,survey:S.survey,q2:S.q2||"",q3:S.q3||"",comment:(S.comment||"").slice(0,200),
     days:S.log.map(l=>TYPES[l.type].nm+(l.cat?"："+cat(l.cat)[2]:(TYPES[l.type].ask||TYPES[l.type].cat)?"：話なし":""))};
   return data;
 }
@@ -534,16 +542,23 @@ function renderCert(){
   $("certMsg").innerHTML=`10日間で <b>${n}個</b> の「できた」と<br><b>${g}種類</b> のいいところが見つかりました。<br>おうちの人と一緒に、よく頑張りました！`;
   $("cZTtl").textContent="📖 "+who()+"のいいところ図鑑";renderZukan($("cZukan"));
   $("cList").innerHTML=S.log.map(l=>`<div class="li"><span>${l.day}日目</span><div>${TYPES[l.type].nm}${l.cat?"　"+cat(l.cat)[1]+" "+cat(l.cat)[2]:""}</div></div>`).join("");
-  $("surveyGrid").innerHTML="";
-  [["😄","あった"],["🙂","少しあった"],["🤔","あまりなかった"]].forEach(([ic,nm])=>{const b=document.createElement("button");b.className="chip"+(S.survey===nm?" on":"");b.innerHTML=`<span class="ic">${ic}</span>${nm}`;b.onclick=()=>{S.survey=nm;save();document.querySelectorAll("#surveyGrid .chip").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("thanks").classList.remove("hidden");updateSend()};$("surveyGrid").appendChild(b)});
+  $("surveyQs").innerHTML="";
+  SURVEY.forEach(([key,text,opts],qi)=>{
+    $("surveyQs").insertAdjacentHTML("beforeend",`<p class="small" style="margin:${qi?14:0}px 0 6px;font-weight:700">${text}</p><div class="grid" id="sq-${key}"></div>`);
+    opts.forEach(([ic,nm])=>{const b=document.createElement("button");b.className="chip"+(S[key]===nm?" on":"");b.innerHTML=`<span class="ic">${ic}</span>${nm}`;
+      b.onclick=()=>{S[key]=nm;save();document.querySelectorAll("#sq-"+key+" .chip").forEach(x=>x.classList.remove("on"));b.classList.add("on");updateSend()};
+      $("sq-"+key).appendChild(b)});
+  });
+  $("comment").value=S.comment||"";
+  $("comment").oninput=()=>{S.comment=$("comment").value;save()};
   updateSend();
 }
 
 /* おかわり：次の10日間へ進む */
 $("okawariBtn").onclick=()=>{
   if(!confirm("次の10日間に進みますか？\n（これまでの記録は残ります）"))return;
-  S.history.push({round:S.round,log:S.log,survey:S.survey});
-  S.round++;S.log=[];S.survey=null;S.sent=false;S.cur=null;pickGold();
+  S.history.push({round:S.round,log:S.log,survey:S.survey,q2:S.q2,q3:S.q3,comment:S.comment});
+  S.round++;S.log=[];S.survey=null;S.q2=null;S.q3=null;S.comment="";S.sent=false;S.cur=null;pickGold();
   // 今日すでに記録した場合は、次の1日目は明日から
   save();renderHome();
 };
