@@ -52,6 +52,11 @@ input.txt,textarea.txt{width:100%;border:2px solid var(--line);border-radius:14p
 .zk.got{background:#FFF3E2;border:2px solid #FFC98A}.zk.got .ic{filter:none;opacity:1}.zk.got .nm{color:var(--ink)}
 .zk .n{font-size:11px;color:var(--main);font-weight:800}
 .zk.pop{animation:pop .6s}
+.zk{position:relative}.zk.best{background:#FFF8D6;border:2px solid #F2C230}
+.zk .bb{position:absolute;top:-8px;right:-6px;font-size:20px}
+/* 最後の質問 */
+.final{border:3px solid #F2C230;background:linear-gradient(#FFFBEA,#fff)}
+.final .q{font-size:20px;font-weight:800;line-height:1.5;margin:6px 0 4px}
 @keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
 .handoff{background:#FFF0E8;border-radius:16px;padding:10px 12px;font-size:13px;font-weight:700;color:#D2562A;text-align:center;margin-bottom:12px}
 .caps{display:flex;justify-content:center;gap:16px;margin:8px 0 4px}
@@ -266,6 +271,14 @@ input.txt,textarea.txt{width:100%;border:2px solid var(--line);border-radius:14p
 
 <!-- 4 達成 -->
 <section id="s-cert" class="hidden">
+  <div class="card final" id="finalCard" style="text-align:center">
+    <p class="small" style="margin:0;font-weight:800;color:#B07F00">🏁 最後の質問</p>
+    <div class="q">「この10日間で、<br>一番がんばったことは何？」</div>
+    <p class="small" style="margin:0 0 12px">10日間をふり返って、お子さんに聞いてみてください。答えを聞いたら、どの分野の話だったかを選んでください。</p>
+    <div id="finalAsk"><div class="grid" id="finalGrid"></div>
+      <button class="btn ghost" id="finalSkip" style="margin-top:10px">今回は特に話がなかった</button></div>
+    <p class="hidden" id="finalDone" style="margin:0;font-weight:800;font-size:16px"></p>
+  </div>
   <div class="cert">
     <div style="font-size:60px">🏅</div>
     <div class="small" id="certFor"></div>
@@ -386,7 +399,7 @@ if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch
 
 /* home */
 function counts(){const m={};S.log.forEach(l=>l.cat&&(m[l.cat]=(m[l.cat]||0)+1));return m}
-function renderZukan(el,popKey){const m=counts();el.innerHTML=CATS.map(c=>`<div class="zk${m[c[0]]?" got":""}${popKey===c[0]?" pop":""}"><div class="ic">${c[1]}</div><div class="nm">${m[c[0]]?c[2]:"？？？"}</div>${m[c[0]]?`<div class="n">×${m[c[0]]}</div>`:""}</div>`).join("")}
+function renderZukan(el,popKey,best){const m=counts();el.innerHTML=CATS.map(c=>{const b=best===c[0],g=m[c[0]]||b;return `<div class="zk${g?" got":""}${b?" best":""}${popKey===c[0]?" pop":""}">${b?`<span class="bb">🏅</span>`:""}<div class="ic">${c[1]}</div><div class="nm">${g?c[2]:"？？？"}</div>${b?`<div class="n" style="color:#B07F00">一番がんばった</div>`:m[c[0]]?`<div class="n">×${m[c[0]]}</div>`:""}</div>`}).join("")}
 function renderHome(popKey){
   show("s-home");
   syncDay();
@@ -517,7 +530,7 @@ function payload(){
   const asked=S.log.filter(l=>TYPES[l.type].ask||TYPES[l.type].cat);
   const dates=S.log.map(l=>l.date).filter(Boolean);
   const data={uid:uid(),round:S.round,grade:S.grade,count:S.log.length,start:dates[0]||"",end:dates[dates.length-1]||"",cats,
-    none:asked.filter(l=>!l.cat).length,survey:S.survey,q2:S.q2||"",q3:S.q3||"",comment:(S.comment||"").slice(0,200),
+    none:asked.filter(l=>!l.cat).length,final:S.final&&S.final!=="none"?cat(S.final)[2]:(S.final?"話なし":""),survey:S.survey,q2:S.q2||"",q3:S.q3||"",comment:(S.comment||"").slice(0,200),
     days:S.log.map(l=>TYPES[l.type].nm+(l.cat?"："+cat(l.cat)[2]:(TYPES[l.type].ask||TYPES[l.type].cat)?"：話なし":""))};
   return data;
 }
@@ -539,7 +552,8 @@ function renderCert(){
   $("certTtl").textContent=(S.nick?S.nick+"さんの":"")+(S.round>1?S.round+"周目の":"")+"10のできた";
   const n=S.log.filter(l=>l.cat).length,g=Object.keys(counts()).length;
   $("certMsg").innerHTML=`10日間で <b>${n}個</b> の「できた」と<br><b>${g}種類</b> のいいところが見つかりました。<br>おうちの人と一緒に、よく頑張りました！`;
-  $("cZTtl").textContent="📖 "+who()+"のいいところ図鑑";renderZukan($("cZukan"));
+  $("cZTtl").textContent="📖 "+who()+"のいいところ図鑑";renderZukan($("cZukan"),null,S.final);
+  renderFinal();
   $("cList").innerHTML=S.log.map(l=>`<div class="li"><span>${l.day}日目</span><div>${TYPES[l.type].nm}${l.cat?"　"+cat(l.cat)[1]+" "+cat(l.cat)[2]:""}</div></div>`).join("");
   $("surveyQs").innerHTML="";
   SURVEY.forEach(([key,text,opts],qi)=>{
@@ -553,11 +567,26 @@ function renderCert(){
   updateSend();
 }
 
+/* 最後の質問：この10日間で、一番がんばったことは何？（S.final に分野、話がなければ "none"） */
+function renderFinal(){
+  const done=!!S.final;
+  $("finalAsk").classList.toggle("hidden",done);$("finalDone").classList.toggle("hidden",!done);
+  if(done){const c=S.final==="none"?null:cat(S.final);$("finalDone").innerHTML=c?`🏅 一番がんばったこと：${c[1]} ${c[2]}`:"答えてくれてありがとう。またゆっくり聞いてみてください。"}
+  chips($("finalGrid"),k=>setFinal(k));
+}
+function setFinal(k){
+  S.final=k;save();
+  renderFinal();renderZukan($("cZukan"),k==="none"?null:k,S.final);
+  if(k!=="none"){confetti(40);toast("🏅","一番がんばったことを記録しました")}
+  autoSend();
+}
+$("finalSkip").onclick=()=>setFinal("none");
+
 /* おかわり：次の10日間へ進む */
 $("okawariBtn").onclick=()=>{
   if(!confirm("次の10日間に進みますか？\n（これまでの記録は残ります）"))return;
-  S.history.push({round:S.round,log:S.log,survey:S.survey,q2:S.q2,q3:S.q3,comment:S.comment});
-  S.round++;S.log=[];S.survey=null;S.q2=null;S.q3=null;S.comment="";S.sent=false;S.cur=null;pickGold();
+  S.history.push({round:S.round,log:S.log,final:S.final,survey:S.survey,q2:S.q2,q3:S.q3,comment:S.comment});
+  S.round++;S.log=[];S.final=null;S.survey=null;S.q2=null;S.q3=null;S.comment="";S.sent=false;S.cur=null;pickGold();
   // 今日すでに記録した場合は、次の1日目は明日から
   save();renderHome();
 };
