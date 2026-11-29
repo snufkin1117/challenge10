@@ -317,9 +317,9 @@ const TYPES={
    ["「今日の夕ご飯、AとBどっちがいい？」","小さな選択を任せることで、「自分で決めた」という経験が積み重なります。"],
    ["「お風呂と宿題、どっちを先にする？」","順番をお子さんに決めてもらうだけで構いません。"],
    ["「寝る前の15分、何に使いたい？」","お子さんが選んだことは、なるべくそのまま尊重してください。"]]},
- tsutaeru:{nm:"伝える",c:"#5CC8A8",ask:false,cat:true,list:[
-   ["「〇〇してくれて、ありがとう」","今日のお子さんの行動について、1つお礼を伝えてください。"],
-   ["「〇〇なところ、いいね」","お子さんの性格や行動のよいところを、1つ言葉にして伝えてください。"]]},
+ tsutaeru:{nm:"人との関わり",c:"#5CC8A8",ask:true,list:[
+   ["「今日、『ありがとう』って言われたこと、言ったことある？」","人とのやり取りの中でのよさを聞く問いかけです。答えを聞いたら、まずは「そうなんだ」と受け止めてください。"],
+   ["「友だちから、どんな人だって言われる？」","まわりから見た自分のよさを、お子さん自身の言葉で話してもらう問いかけです。"]]},
  tokuten:{nm:"✨とっておき",c:"#D4A000",ask:true,list:[
    ["「最近、自分でも『すごい！』と思ったことある？」","当たりの日は、いつもより少しじっくり聞く日です。お子さんが自分で自分を認めた経験を、言葉にしてもらう問いかけです。"],
    ["「今、夢中になっていることを教えて」","好きなことを話すとき、子どもの表情は変わります。途中で口をはさまず、最後まで聞いてあげてください。"],
@@ -485,9 +485,8 @@ function chips(el,fn){el.innerHTML="";CATS.forEach(c=>{const b=document.createEl
 $("didBtn").onclick=()=>{$("didWrap").classList.add("hidden");const o=TYPES[S.cur.type];if(o.ask||o.cat)showCat();else finish()};
 function showCat(){
   $("catWrap").classList.remove("hidden");
-  const t=S.cur.type==="tsutaeru";
-  $("catTtl").textContent=t?"どの分野のことを伝えましたか？":"お子さんの話は、どの分野のことでしたか？";
-  $("catSkip").textContent=t?"今回は伝えられなかった":"今回は特に話がなかった";
+  $("catTtl").textContent="お子さんの話は、どの分野のことでしたか？";
+  $("catSkip").textContent="今回は特に話がなかった";
   chips($("catGrid"),k=>{S.cur.cat=k;finish()});
   window.scrollTo({top:document.body.scrollHeight,behavior:"smooth"});
 }
