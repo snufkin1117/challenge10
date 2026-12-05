@@ -452,18 +452,20 @@ function renderHome(popKey){
   setupGacha();renderKiroku();
   // 期間前は鍵をかけて「○月○日から」と出す。期間後で記録がなければ「終了しました」
   const ph=phase();
-  $("homeLock").classList.toggle("hidden",ph==="open");
+  // 期間前：ガチャ本体は見せて、ボタンだけ鍵をかける（期待感を持って待ってもらう）
+  $("homeLock").classList.toggle("hidden",ph!=="after");
   if(ph==="before"){
-    const n=daysUntil(PERIOD.start);
-    $("lockIc").textContent="🔒";
-    $("lockTtl").textContent=`${jpDate(PERIOD.start)}から始まります`;
-    $("lockMsg").innerHTML=`あと <b>${n}</b> 日。子どもたちのチャレンジ10と同じ期間に取り組みます。<br>それまでは、ホーム画面に追加して待っていてください。`;
+    const n=daysUntil(PERIOD.start),[,m,d]=PERIOD.start.split("-").map(Number);
+    $("pickMsg").textContent="どんなお題が出るかな？";
+    $("spinBtn").disabled=true;$("spinBtn").textContent=`🔒 ${m}月${d}日に解禁`;
+    $("handle").onclick=null;
+    $("spinNote").innerHTML=`あと <b>${n}</b> 日！ 子どもたちのチャレンジ10と一緒に始まります`;
   }else if(ph==="after"){
     $("lockIc").textContent="🌱";
     $("lockTtl").textContent="今回の実施期間は終了しました";
     $("lockMsg").textContent="ご協力ありがとうございました。";
   }
-  $("homeMain").classList.toggle("hidden",S.done||ph!=="open");$("homeDone").classList.toggle("hidden",!S.done||ph!=="open");
+  $("homeMain").classList.toggle("hidden",ph==="after"||(ph==="open"&&S.done));$("homeDone").classList.toggle("hidden",!S.done||ph!=="open");
   $("zukanTtl").textContent="📖 "+who()+"のいいところ図鑑";
   renderZukan($("zukan"),popKey);
   const got=Object.keys(counts()).length;
