@@ -160,9 +160,8 @@ input.txt,textarea.txt{width:100%;border:2px solid var(--line);border-radius:14p
 
 <!-- 1 はじめに -->
 <section id="s-start">
-  <span class="badge">β版（試用版）</span>
   <h1>保護者も一緒に<br>チャレンジ10 🌱</h1>
-  <p class="lead">1日1回、表示された問いかけをお子さんにしていただき、その内容を記録します。所要時間は10秒程度です。<br>10日間の記録は「いいところ図鑑」としてまとまります。</p>
+  <p class="lead">1日1回ガチャを回すと、お子さんへの問いかけが1つ出てきます。その問いかけでお子さんの話を聞き、よいところを見つけたら褒めてあげてください。アプリの操作は1日10秒ほどです。<br>10日間の記録は「いいところ図鑑」にまとまり、学園みんなの「よさの木」も育っていきます。</p>
   <div class="card">
     <p class="sec">お子さんの学年</p>
     <div class="grid" id="gradeGrid"></div>
@@ -343,7 +342,7 @@ input.txt,textarea.txt{width:100%;border:2px solid var(--line);border-radius:14p
 const SHEET_URL="https://script.google.com/macros/s/AKfycbxnnnHfBeHXSZLKv-fBD0IsAlbk1k6lZmhotJAR6-hHJsrBc59eYWhZAg2TcB_pw4kvlw/exec";
 
 
-const GR=["小1","小2","小3","小4","小5","小6","中1","中2","中3"];
+const GR=["1年生","2年生","3年生","4年生","5年生","6年生","7年生","8年生","9年生"];
 const CATS=[["benkyo","📚","勉強"],["tetsudai","🧹","お手伝い"],["tomo","🤝","友達"],["undo","⚽","運動"],["suki","🎨","好きなこと"],["seikatsu","🍚","生活"]];
 const TYPES={
  dekita:{nm:"できたこと",c:"#FF8A5B",ask:true,list:[
