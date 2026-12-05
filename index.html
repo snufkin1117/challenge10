@@ -142,6 +142,17 @@ input.txt,textarea.txt{width:100%;border:2px solid var(--line);border-radius:14p
 .minna{text-align:center;font-size:13px;font-weight:700;color:var(--sub);background:#fff;border:1px solid var(--line);border-radius:99px;padding:6px 12px;margin:0 0 12px}
 .minna b{font-size:18px;color:var(--mint);margin:0 2px}
 .minna.bump b{display:inline-block;animation:pop .6s}
+.minna{cursor:pointer}
+/* よさの木 */
+.tree svg{display:block;width:100%;height:auto;max-height:205px;margin:0 auto}
+.tree .lf{transform-box:fill-box;transform-origin:center}
+.tree .new{animation:leafin 1.2s ease-out}
+@keyframes leafin{0%{transform:scale(0) rotate(-90deg);opacity:0}60%{transform:scale(1.8)}100%{transform:none;opacity:1}}
+.legend{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 12px;margin-top:8px}
+.legend div{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}
+.legend i{width:12px;height:12px;border-radius:50%;flex:none}
+.legend span{margin-left:auto;color:var(--sub);font-weight:700}
+.tabs button{max-width:110px}
 </style>
 </head>
 <body>
@@ -194,7 +205,7 @@ input.txt,textarea.txt{width:100%;border:2px solid var(--line);border-radius:14p
 <!-- 2 ホーム -->
 <section id="s-home" class="hidden">
   <div class="top"><div class="day"><span id="roundLbl"></span><b id="dayNum">1</b> 日目 / 10日</div><span class="pill" id="gradeLbl"></span></div>
-  <p class="minna hidden" id="minna">🌱 学園のみんなで <b id="minnaNum">0</b> 回チャレンジ！</p>
+  <p class="minna hidden" id="minna">🌳 学園のよさの木：<b id="minnaNum">0</b> 枚の葉っぱ ›</p>
 
   <div id="tab-gacha">
   <div id="homeMain" class="card" style="text-align:center">
@@ -226,6 +237,17 @@ input.txt,textarea.txt{width:100%;border:2px solid var(--line);border-radius:14p
   </div>
   </div>
 
+  <div id="tab-tree" class="hidden">
+  <div class="card tree" style="padding:14px 14px 12px">
+    <p class="sec" style="margin:0">🌳 学園のよさの木</p>
+    <p class="small" id="treeSub" style="margin:2px 0 6px"></p>
+    <div id="treeSvg"></div>
+    <p class="small" id="treeNote" style="margin:6px 0 0;text-align:center;font-weight:700"></p>
+    <div class="legend" id="treeLegend"></div>
+  </div>
+  <p class="small" style="margin:0 4px">ご家庭で「やったよ」を記録するたびに、学園の木に葉っぱが1枚増えます。葉っぱの色は、お子さんの話の分野です。♡は子どもから聞いてくれた「逆質問」の日、つぼみは分野を選ばなかった日です。</p>
+  </div>
+
   <div id="tab-kiroku" class="hidden">
   <div class="card"><p class="sec" id="kTtl">きろく</p><div id="kList"></div></div>
   <button class="btn ghost" id="guideBtn2">📲 ホーム画面に追加する方法</button>
@@ -235,6 +257,7 @@ input.txt,textarea.txt{width:100%;border:2px solid var(--line);border-radius:14p
   <nav class="tabs">
     <button data-tab="gacha" class="on"><span class="ti">🎰</span>ガチャ</button>
     <button data-tab="zukan"><span class="ti">📖</span>図鑑</button>
+    <button data-tab="tree"><span class="ti">🌳</span>よさの木</button>
     <button data-tab="kiroku"><span class="ti">🗒️</span>きろく</button>
   </nav>
 
@@ -417,22 +440,86 @@ function renderHome(popKey){
   tab(popKey?"zukan":"gacha");
 }
 
-/* みんなのチャレンジ合計回数（家庭数ではなく回数を出す） */
-// 前回取得した数をすぐ表示し、裏で最新の数を取りに行く
+/* 学園のよさの木（全家庭の記録を合計した葉っぱ。家庭ごとの件数は出さない） */
+// S.tree = {total, cats:{勉強:n,…}, gyaku:n}。前回の数をすぐ表示し、裏で最新の数を取りに行く
+const LEAFC={benkyo:"#5FA8EC",tetsudai:"#F2B82E",tomo:"#F287AB",undo:"#FF7F4D",suki:"#A98BEA",seikatsu:"#3FBF8F"};
 function showMinna(bump){
-  if(typeof S.minna!=="number")return;
-  $("minnaNum").textContent=S.minna.toLocaleString();
+  if(!S.tree&&typeof S.minna==="number")S.tree={total:S.minna,cats:null,gyaku:0};
+  if(!S.tree)return;
+  $("minnaNum").textContent=S.tree.total.toLocaleString();
   const m=$("minna");m.classList.remove("hidden","bump");
   if(bump){void m.offsetWidth;m.classList.add("bump")}
+  renderTree();
 }
+$("minna").onclick=()=>tab("tree");
 function loadMinna(){
   if(!SHEET_URL)return;
   fetch(SHEET_URL+"?t="+Date.now()).then(r=>r.json()).then(d=>{
     if(typeof d.total!=="number")return;
     // 記録した直後（1分以内）は、送信が反映される前の古い数で減って見えないようにする
-    if(typeof S.minna==="number"&&d.total<S.minna&&Date.now()-(S.minnaAt||0)<60000)return;
-    S.minna=d.total;save();showMinna()
+    if(S.tree&&d.total<S.tree.total&&Date.now()-(S.minnaAt||0)<60000)return;
+    S.tree={total:d.total,cats:d.cats||null,gyaku:d.gyaku||0};S.minna=d.total;save();showMinna()
   }).catch(()=>{});
+}
+// 自分の1回を、すぐ木に足して見せる（正しい数は次に取得したときに置き換わる）
+function addLeaf(c){
+  if(!S.tree)return;
+  S.tree.total++;
+  if(c.cat&&S.tree.cats){const nm=cat(c.cat)[2];S.tree.cats[nm]=(S.tree.cats[nm]||0)+1}
+  else if(c.type==="gyaku")S.tree.gyaku++;
+  S.minna=S.tree.total;S.minnaAt=Date.now();S.minnaBump=true;S.newLeaf=c.cat||(c.type==="gyaku"?"gyaku":"bud");
+}
+function renderTree(){
+  const t=S.tree;if(!t)return;
+  const T=t.total;
+  const st=T<30?0:T<150?1:T<500?2:3;
+  const stName=["芽","若木","木","大きな木"][st];
+  const R=[46,66,86,104][st],H=[34,62,86,104][st],TW=[7,12,17,22][st];
+  const cx=160,gy=286,cy=gy-H-R*0.72;
+  // 葉っぱの種類ごとの数（多いときは150枚までに縮めて描く）
+  const kinds=[];
+  const catsKnown=!!t.cats;
+  let used=0;
+  if(catsKnown)CATS.forEach(c=>{const n=t.cats[c[2]]||0;if(n)kinds.push([c[0],n]);used+=n});
+  if(t.gyaku){kinds.push(["gyaku",t.gyaku]);used+=t.gyaku}
+  if(T-used>0)kinds.push(["bud",T-used]);
+  const N=Math.min(T,150);
+  let marks=[];
+  kinds.forEach(([k,n])=>{const m=Math.max(1,Math.round(n/T*N));for(let i=0;i<m;i++)marks.push(k)});
+  // 色が混ざるように、決まった順番で並べ替える（毎回同じ並びになる）
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  marks=marks.map(k=>[rnd(),k]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  const leaf=(k,x,y,rot,cls)=>{
+    const tr=`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot})`;
+    if(k==="gyaku")return `<path class="lf ${cls}" transform="${tr} scale(.9)" d="M0,6 C-9,-1 -6,-9 0,-4 C6,-9 9,-1 0,6Z" fill="#FF6F91" stroke="#fff" stroke-width="1"/>`;
+    if(k==="bud")return `<circle class="lf ${cls}" transform="${tr}" r="3.6" fill="#FFE3EC" stroke="#F4A3BC" stroke-width="1.2"/>`;
+    const col=catsKnown?LEAFC[k]:"#4CB782";
+    return `<path class="lf ${cls}" transform="${tr}" d="M0,-8 Q6,0 0,8 Q-6,0 0,-8Z" fill="${col}" stroke="#fff" stroke-width=".8"/>`;
+  };
+  let leaves="";
+  marks.forEach((k,i)=>{
+    const r=R*0.92*Math.sqrt((i+0.5)/marks.length),a=i*2.39996;
+    const x=cx+r*Math.cos(a),y=cy+r*0.82*Math.sin(a);
+    leaves+=leaf(catsKnown||k==="gyaku"||k==="bud"?k:"x",x,y,Math.round((a*57)%360),"");
+  });
+  if(S.newLeaf){leaves+=leaf(S.newLeaf,cx+R*0.35,cy-R*0.45,20,"new")}
+  const crown=st===0?"":`<ellipse cx="${cx}" cy="${cy}" rx="${R*1.05}" ry="${R*0.9}" fill="#E6F4E0"/><ellipse cx="${cx-R*0.45}" cy="${cy+R*0.2}" rx="${R*0.6}" ry="${R*0.5}" fill="#DCEFD3"/><ellipse cx="${cx+R*0.45}" cy="${cy+R*0.15}" rx="${R*0.6}" ry="${R*0.5}" fill="#DCEFD3"/>`;
+  const trunk=st===0
+    ?`<path d="M${cx},${gy} C${cx-2},${gy-20} ${cx+3},${gy-28} ${cx},${cy+R*0.5}" stroke="#7BBE6A" stroke-width="5" fill="none" stroke-linecap="round"/>`
+    :`<path d="M${cx-TW},${gy} C${cx-TW*0.6},${gy-H*0.5} ${cx-TW*0.4},${cy+R*0.4} ${cx-3},${cy+R*0.2} L${cx+3},${cy+R*0.2} C${cx+TW*0.4},${cy+R*0.4} ${cx+TW*0.6},${gy-H*0.5} ${cx+TW},${gy}Z" fill="#A9774E"/>`;
+  $("treeSvg").innerHTML=`<svg viewBox="0 0 320 300" role="img" aria-label="学園のよさの木"><ellipse cx="${cx}" cy="${gy+2}" rx="120" ry="10" fill="#EFE3D3"/>${crown}${trunk}${leaves}</svg>`;
+  $("treeSub").textContent=`学園のみんなで ${T.toLocaleString()} 枚（いまは「${stName}」）`;
+  // 多い分野・少ない分野
+  if(catsKnown&&used>0){
+    const arr=CATS.map(c=>[c,t.cats[c[2]]||0]).sort((a,b)=>b[1]-a[1]);
+    const top=arr[0],low=arr[arr.length-1];
+    $("treeNote").textContent=`いま多いのは${top[0][1]}${top[0][2]}、これからは${low[0][1]}${low[0][2]}の葉っぱ`;
+    $("treeLegend").innerHTML=CATS.map(c=>`<div><i style="background:${LEAFC[c[0]]}"></i>${c[1]} ${c[2]}<span>${(t.cats[c[2]]||0).toLocaleString()}</span></div>`).join("")
+      +`<div><i style="background:#FF6F91;border-radius:2px"></i>♡ 逆質問<span>${(t.gyaku||0).toLocaleString()}</span></div><div><i style="background:#FFE3EC;border:1.5px solid #F4A3BC"></i>つぼみ<span>${Math.max(0,T-used).toLocaleString()}</span></div>`;
+  }else{
+    $("treeNote").textContent=catsKnown?"最初の葉っぱを待っています":"葉っぱの色分けは準備中です";
+    $("treeLegend").innerHTML="";
+  }
 }
 
 /* ガチャガチャ：ハンドル（本体のどこでも可）を押すと回って、カプセルが出てくる */
@@ -465,7 +552,8 @@ function spin(){
 }
 /* 下のタブ */
 function tab(name){
-  ["gacha","zukan","kiroku"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==name));
+  if(name==="tree"){renderTree();setTimeout(()=>{if(S.newLeaf){S.newLeaf=null;save()}},1500)}
+  ["gacha","zukan","tree","kiroku"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==name));
   document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===name));
   window.scrollTo(0,0);
 }
@@ -509,9 +597,9 @@ function finish(){
   const c=S.cur;S.log.push({day:S.day,type:c.type,q:c.q,cat:c.cat,date:today(),gold:!!c.gold});
   S.done=true;S.lastDate=today();
   // 自分の1回をすぐ合計に足して見せる（正しい数は次に取得したときに置き換わる）
-  if(typeof S.minna==="number"){S.minna++;S.minnaAt=Date.now();S.minnaBump=true}
+  addLeaf(c);
   save();autoSend();
-  toast(c.cat?cat(c.cat)[1]:"⭐",c.cat?"図鑑に記録しました":"記録しました");confetti();
+  toast(c.cat?cat(c.cat)[1]:"🌳",c.cat?"図鑑と学園の木に記録しました":"学園の木に記録しました");confetti();
   setTimeout(()=>{if(S.log.length>=10){renderCert();confetti(60)}else renderHome(c.cat)},1300);
 };
 
@@ -583,6 +671,9 @@ function setFinal(k){
 $("finalSkip").onclick=()=>setFinal("none");
 
 /* おかわり：次の10日間へ進む */
+// おかわり（もう10日）は、今回は使わない（需要があれば次回 true にする）
+const OKAWARI=false;
+if(!OKAWARI)$("okawariBtn").closest(".card").classList.add("hidden");
 $("okawariBtn").onclick=()=>{
   if(!confirm("次の10日間に進みますか？\n（これまでの記録は残ります）"))return;
   S.history.push({round:S.round,log:S.log,final:S.final,survey:S.survey,q2:S.q2,q3:S.q3,comment:S.comment});

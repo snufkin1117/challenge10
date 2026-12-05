@@ -38,17 +38,28 @@ function doPost(e) {
   return ContentService.createTextOutput("ok");
 }
 
-// アプリのホーム画面に出す「みんなのチャレンジ合計回数」を返す
-// （「記録回数」の列をすべて足した数。1分間はキャッシュして負荷を減らす）
+// アプリの「学園のよさの木」に出す数を返す
+// total：記録回数の合計／cats：分野ごとの合計／gyaku：逆質問の日の合計
+// （家庭ごとの数は返さない。1分間はキャッシュして負荷を減らす）
 function doGet() {
   const cache = CacheService.getScriptCache();
-  let total = cache.get("total");
-  if (total === null) {
+  let json = cache.get("total");
+  if (json === null) {
     const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
     const n = sh && sh.getLastRow() > 1 ? sh.getLastRow() - 1 : 0;
-    total = n ? sh.getRange(2, 4, n, 1).getValues().flat().reduce((a, v) => a + (Number(v) || 0), 0) : 0;
-    cache.put("total", String(total), 60);
+    const out = { total: 0, cats: {}, gyaku: 0 };
+    CATS.forEach(c => out.cats[c] = 0);
+    if (n) {
+      const rows = sh.getRange(2, 1, n, HEADER.length).getValues();
+      const c0 = HEADER.indexOf(CATS[0]), d0 = HEADER.indexOf("1日目");
+      rows.forEach(r => {
+        out.total += Number(r[3]) || 0;
+        CATS.forEach((c, i) => out.cats[c] += Number(r[c0 + i]) || 0);
+        for (let i = 0; i < 10; i++) if (String(r[d0 + i]).indexOf("逆質問") === 0) out.gyaku++;
+      });
+    }
+    json = JSON.stringify(out);
+    cache.put("total", json, 60);
   }
-  return ContentService.createTextOutput(JSON.stringify({ total: Number(total) }))
-    .setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
 }
