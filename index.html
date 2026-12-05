@@ -217,6 +217,11 @@ input.txt,textarea.txt{width:100%;border:2px solid var(--line);border-radius:14p
     <button class="btn spin" id="spinBtn">🎰 ガチャをまわす！</button>
     <p class="spinNote" id="spinNote">1日1回。出たお題で、お子さんに声をかけてみよう</p>
   </div>
+  <div id="homeLock" class="card hidden" style="text-align:center">
+    <div style="font-size:38px" id="lockIc">🔒</div>
+    <p class="sec" style="margin:6px 0 4px" id="lockTtl"></p>
+    <p class="small" id="lockMsg" style="margin:0"></p>
+  </div>
   <div id="homeDone" class="card hidden" style="text-align:center">
     <div style="font-size:38px">✅</div>
     <p class="sec" style="margin:6px 0 4px">本日の記録は完了しています</p>
@@ -376,6 +381,22 @@ const MINI=[[8,74,-20],[40,82,15],[74,78,-5],[108,80,30],[22,46,40],[58,50,-35],
 
 let S;
 // 端末の日付（例：2026-11-09）
+/* 実施期間（児童生徒のチャレンジ10と同じ期間にする）
+   空欄（""）のときは期間の制限なし。β版の試用中は空欄のまま。
+   例：start:"2027-01-13", end:"2027-01-24"（どちらもその日を含む） */
+const PERIOD={start:"",end:""};
+// お試し用：URLの末尾に ?test を付けて開くと、期間外でも取り組める
+const TRY_ANY=/[?&]test\b/.test(location.search);
+function phase(){
+  if(TRY_ANY)return "open";
+  const t=today();
+  if(PERIOD.start&&t<PERIOD.start)return "before";
+  if(PERIOD.end&&t>PERIOD.end)return "after";
+  return "open";
+}
+const WD="日月火水木金土";
+function jpDate(ymd){const [y,m,d]=ymd.split("-").map(Number);const w=new Date(y,m-1,d).getDay();return `${m}月${d}日（${WD[w]}）`}
+function daysUntil(ymd){const [y,m,d]=ymd.split("-").map(Number);const a=new Date(y,m-1,d),b=new Date();b.setHours(0,0,0,0);return Math.round((a-b)/864e5)}
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 // 記録した回数から「何日目か」を決め、今日すでに記録したかどうかを日付で判定する
 function syncDay(){
@@ -429,7 +450,20 @@ function renderHome(popKey){
   $("roundLbl").textContent=S.round>1?S.round+"周目　":"";$("dayNum").textContent=S.day;$("gradeLbl").textContent=S.grade+"の保護者";
   $("pickMsg").textContent="今日のお題を出そう";
   setupGacha();renderKiroku();
-  $("homeMain").classList.toggle("hidden",S.done);$("homeDone").classList.toggle("hidden",!S.done);
+  // 期間前は鍵をかけて「○月○日から」と出す。期間後で記録がなければ「終了しました」
+  const ph=phase();
+  $("homeLock").classList.toggle("hidden",ph==="open");
+  if(ph==="before"){
+    const n=daysUntil(PERIOD.start);
+    $("lockIc").textContent="🔒";
+    $("lockTtl").textContent=`${jpDate(PERIOD.start)}から始まります`;
+    $("lockMsg").innerHTML=`あと <b>${n}</b> 日。子どもたちのチャレンジ10と同じ期間に取り組みます。<br>それまでは、ホーム画面に追加して待っていてください。`;
+  }else if(ph==="after"){
+    $("lockIc").textContent="🌱";
+    $("lockTtl").textContent="今回の実施期間は終了しました";
+    $("lockMsg").textContent="ご協力ありがとうございました。";
+  }
+  $("homeMain").classList.toggle("hidden",S.done||ph!=="open");$("homeDone").classList.toggle("hidden",!S.done||ph!=="open");
   $("zukanTtl").textContent="📖 "+who()+"のいいところ図鑑";
   renderZukan($("zukan"),popKey);
   const got=Object.keys(counts()).length;
@@ -637,9 +671,10 @@ $("sendBtn").onclick=()=>{
 function renderCert(){
   show("s-cert");
   $("certFor").textContent="保護者も一緒にチャレンジ10";
-  $("certTtl").textContent=(S.nick?S.nick+"さんの":"")+(S.round>1?S.round+"周目の":"")+"10のできた";
+  const days=Math.min(10,S.log.length);
+  $("certTtl").textContent=(S.nick?S.nick+"さんの":"")+(S.round>1?S.round+"周目の":"")+days+"のできた";
   const n=S.log.filter(l=>l.cat).length,g=Object.keys(counts()).length;
-  $("certMsg").innerHTML=`10日間で <b>${n}個</b> の「できた」と<br><b>${g}種類</b> のいいところが見つかりました。<br>おうちの人と一緒に、よく頑張りました！`;
+  $("certMsg").innerHTML=`${days}日間で <b>${n}個</b> の「できた」と<br><b>${g}種類</b> のいいところが見つかりました。<br>おうちの人と一緒に、よく頑張りました！`;
   $("cZTtl").textContent="📖 "+who()+"のいいところ図鑑";renderZukan($("cZukan"),null,S.final);
   renderFinal();
   $("cList").innerHTML=S.log.map(l=>`<div class="li"><span>${l.day}日目</span><div>${TYPES[l.type].nm}${l.cat?"　"+cat(l.cat)[1]+" "+cat(l.cat)[2]:""}</div></div>`).join("");
@@ -684,7 +719,7 @@ $("okawariBtn").onclick=()=>{
 
 /* demo */
 // アプリを開いたまま日付をまたいだ場合も、画面に戻ったときに次の日へ進める
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.grade&&S.log.length<10&&!$("s-home").classList.contains("hidden")){syncDay();renderHome()}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.grade&&S.log.length<10&&!$("s-home").classList.contains("hidden")){syncDay();phase()==="after"&&S.log.length?renderCert():renderHome()}});
 function resetAll(){const keep=S.uid;try{localStorage.removeItem("c10p2")}catch(e){}S=fresh();pickGold();if(keep){S.uid=keep;save()}document.querySelectorAll("#gradeGrid .chip").forEach(x=>x.classList.remove("on"));$("startBtn").disabled=true;$("nick").value="";show("s-start")}
 $("reset2").onclick=resetAll;
 $("resetLink").onclick=e=>{e.preventDefault();if(confirm("これまでの記録をすべて消して、最初からやり直しますか？\n（消した記録は元に戻せません）"))resetAll()};
@@ -692,7 +727,7 @@ $("resetLink").onclick=e=>{e.preventDefault();if(confirm("これまでの記録�
 function toast(i,m){$("tIc").textContent=i;$("tM").textContent=m;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),1100)}
 function confetti(n=26){for(let i=0;i<n;i++){const c=document.createElement("div");c.className="cf";c.style.left=Math.random()*100+"vw";c.style.background=["#FF8A5B","#FFB347","#5CC8A8","#6FB6F0","#F59AB5"][i%5];c.style.animationDuration=(1.4+Math.random()*1.4)+"s";document.body.appendChild(c);setTimeout(()=>c.remove(),3000)}}
 
-if(S.grade){syncDay();S.log.length>=10?renderCert():renderHome()}
+if(S.grade){syncDay();(S.log.length>=10||(phase()==="after"&&S.log.length))?renderCert():renderHome()}
 </script>
 </body>
 </html>
